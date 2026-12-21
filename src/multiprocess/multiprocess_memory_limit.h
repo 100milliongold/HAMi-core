@@ -176,5 +176,15 @@ int load_env_from_file(char *filename);
 unsigned int nvml_to_cuda_map(unsigned int nvmldev);
 unsigned int cuda_to_nvml_map(unsigned int cudadev);
 
+/* Resolve a raw 16-byte GPU UUID (the form Vulkan's
+ * VkPhysicalDeviceIDProperties.deviceUUID reports) to a CUDA device ordinal,
+ * using the shared-region UUID table filled at init. Returns the CUDA
+ * ordinal, -1 when no tracked device matches, or -2 when the shared region
+ * is not ready yet. */
+int cuda_index_for_device_uuid(const uint8_t raw_uuid[16]);
+
+/* Number of GPUs recorded in the shared region, or -1 when not ready. */
+int shared_region_device_count(void);
+
 int clear_proc_slot_nolock(int);
 #endif  // __MULTIPROCESS_MEMORY_LIMIT_H__

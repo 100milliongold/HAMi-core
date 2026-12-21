@@ -242,6 +242,60 @@ int init_device_info() {
 }
 
 
+/* Parse an NVML UUID string ("GPU-590c05ea-a735-...") into 16 raw bytes.
+ * Skips the "GPU-" prefix and any hyphens, reads 16 hex byte pairs. */
+static int parse_device_uuid_str(const char *s, uint8_t out[16]) {
+    if (strncmp(s, "GPU-", 4) == 0) s += 4;
+    for (int i = 0; i < 16; i++) {
+        while (*s == '-') s++;
+        if (!s[0] || !s[1]) return -1;
+        unsigned int v;
+        if (sscanf(s, "%2x", &v) != 1) return -1;
+        out[i] = (uint8_t)v;
+        s += 2;
+    }
+    return 0;
+}
+
+/* A Vulkan-only process reaches the UUID lookup without ever calling NVML,
+ * so nvml_postInit's init_device_info has not filled the shared-region UUID
+ * table. The hooked nvmlInit_v2 runs nvml_preInit and nvml_postInit under a
+ * pthread_once, which populates device_num and uuids[]; it is idempotent. */
+static void ensure_device_uuid_table(void) {
+    if (region_info.shared_region != NULL &&
+        region_info.shared_region->device_num == 0) {
+        nvmlInit_v2();
+    }
+}
+
+int shared_region_device_count(void) {
+    if (region_info.shared_region == NULL) return -1;
+    ensure_device_uuid_table();
+    return (int)region_info.shared_region->device_num;
+}
+
+int cuda_index_for_device_uuid(const uint8_t raw_uuid[16]) {
+    if (region_info.shared_region == NULL) return -2;
+    ensure_device_uuid_table();
+    unsigned int n = (unsigned int)region_info.shared_region->device_num;
+    /* Still 0 if NVML could not initialize; retry later. */
+    if (n == 0) return -2;
+    if (n > CUDA_DEVICE_MAX_COUNT) n = CUDA_DEVICE_MAX_COUNT;
+    /* uuids[] is indexed by NVML index (init_device_info walks NVML
+     * handles); map the matched NVML index to this process's CUDA ordinal. */
+    for (unsigned int i = 0; i < n; i++) {
+        uint8_t bin[16];
+        if (parse_device_uuid_str(region_info.shared_region->uuids[i], bin) != 0)
+            continue;
+        if (memcmp(bin, raw_uuid, 16) == 0) {
+            unsigned int cuda = nvml_to_cuda_map(i);
+            if (cuda >= CUDA_DEVICE_MAX_COUNT) return -1;
+            return (int)cuda;
+        }
+    }
+    return -1;
+}
+
 int load_env_from_file(char *filename) {
     FILE *f=fopen(filename,"r");
     if (f == NULL) {

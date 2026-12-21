@@ -37,6 +37,16 @@ uint64_t hami_core_get_memory_limit(int dev);
  * HAMi-core is not initialized or NVML failed. */
 int hami_core_nvml_to_cuda(unsigned int nvml_index);
 
+/* Resolve a raw 16-byte GPU UUID (as Vulkan's
+ * VkPhysicalDeviceIDProperties.deviceUUID reports it) to this process's CUDA
+ * device ordinal. Returns the ordinal, -1 when no device HAMi tracks matches,
+ * or -2 while HAMi-core is not initialized yet. */
+int hami_core_cuda_index_for_uuid(const uint8_t uuid[16]);
+
+/* Number of GPUs HAMi-core recorded for this process, or -2 when not
+ * initialized yet. */
+int hami_core_device_count(void);
+
 #ifdef __cplusplus
 }
 #endif

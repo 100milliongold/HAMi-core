@@ -55,3 +55,15 @@ HAMI_EXPORT int hami_core_nvml_to_cuda(unsigned int nvml_index) {
     if (cuda >= CUDA_DEVICE_MAX_COUNT) return -1;
     return (int)cuda;
 }
+
+HAMI_EXPORT int hami_core_cuda_index_for_uuid(const uint8_t uuid[16]) {
+    /* The UUID table is valid only after a successful cuInit/postInit. */
+    if (hami_core_init() != 0) return -2;
+    return cuda_index_for_device_uuid(uuid);
+}
+
+HAMI_EXPORT int hami_core_device_count(void) {
+    if (hami_core_init() != 0) return -2;
+    int n = shared_region_device_count();
+    return n <= 0 ? -2 : n;
+}
